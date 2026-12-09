@@ -1,0 +1,53 @@
+name: Reproduce frontier analysis
+
+on:
+  push:
+    paths:
+      - '.github/workflows/reproduce.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install analysis dependencies
+        run: python -m pip install numpy==2.2.6 pandas==2.2.3 matplotlib==3.10.3
+      - name: Reproduce from Epoch and Anthropic
+        run: python reproduce.py
+      - name: Verify coverage and preserve the snapshot
+        run: |
+          python - <<'PY'
+          import pandas as pd
+          e = pd.read_csv("out/epoch_used.csv")
+          m = pd.read_csv("out/matches.csv")
+          f = pd.read_csv("out/frontiers.csv")
+          assert len(e) >= 240, "Incomplete general ECI data"
+          assert len(m) >= 20, "Too few calibration matches"
+          assert e.country.notna().mean() >= .95, "Missing country metadata"
+          assert e.accessibility.notna().mean() >= .95, "Missing accessibility metadata"
+          assert f.iloc[-1][["us_public", "china_public", "us_augmented"]].notna().all()
+          print(f.iloc[-1].to_string())
+          PY
+          if [ ! -f epoch.csv ]; then
+            cp out/epoch_used.csv epoch.csv
+            mkdir -p results
+            cp out/source.json results/source.json
+          fi
+          mkdir -p results
+          cp out/{matches,unmatched,fits,internal}.csv results/
+          cp out/{gap,months}.png results/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add epoch.csv results
+          if ! git diff --cached --quiet; then
+            git commit -m "Freeze Epoch inputs and reproduce frontier analysis"
+            git push
+          fi
