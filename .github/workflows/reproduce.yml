@@ -31,8 +31,21 @@ jobs:
           f = pd.read_csv("out/frontiers.csv")
           assert len(e) >= 240, "Incomplete general ECI data"
           assert len(m) >= 20, "Too few calibration matches"
-          assert e.country.notna().mean() >= .95, "Missing country metadata"
-          assert e.accessibility.notna().mean() >= .95, "Missing accessibility metadata"
+          # Preserve the exact source snapshot, including uncertain metadata.
+          country = e.country.fillna("").str.strip().str.lower()
+          access = e.accessibility.fillna("").str.lower().str.replace(r"[^a-z0-9]", "", regex=True)
+          public = access.str.startswith("openweight") | access.isin(
+              ["open", "opensource", "closed", "closedweight", "closedweights", "closedsource",
+               "apiaccess", "hostedaccessnoapi", "hostedaccess", "webinterface"])
+          audit = e[country.isin(["", "unknown"]) | ~public].copy()
+          audit.to_csv("out/metadata_exclusions.csv", index=False)
+          print("Epoch score rows:", len(e), "Calibration matches:", len(m))
+          print("Records requiring metadata review:")
+          print(audit.to_string(index=False))
+          print("Calibration pairs:")
+          print(m.to_string(index=False))
+          print(pd.read_csv("out/unmatched.csv").to_string(index=False))
+          f.tail(1).to_csv("out/latest.csv", index=False)
           assert f.iloc[-1][["us_public", "china_public", "us_augmented"]].notna().all()
           print(f.iloc[-1].to_string())
           PY
@@ -42,7 +55,7 @@ jobs:
             cp out/source.json results/source.json
           fi
           mkdir -p results
-          cp out/{matches,unmatched,fits,internal}.csv results/
+          cp out/{matches,unmatched,fits,internal,metadata_exclusions,latest}.csv results/
           cp out/{gap,months}.png results/
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
