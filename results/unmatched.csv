@@ -1,0 +1,8 @@
+company,model,reason
+Anthropic,3.6 Sonnet,0 exact matches
+Anthropic,Fable 5.1,different checkpoint per Figure 2 caption
+OpenAI,GPT-4,0 exact matches
+OpenAI,GPT-4 Turbo,0 exact matches
+OpenAI,GPT-4o,0 exact matches
+Anthropic,Opus 4.1 (no thinking),0 exact matches
+Anthropic,Mythos Preview,0 exact matches

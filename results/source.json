@@ -1,0 +1,7 @@
+{
+  "source": "https://epoch.ai/data/benchmark_data.zip",
+  "sha256": "628e4b91584a90b5e8e45340ea452beb5ed191ded0795a295966d012afdcf8d6",
+  "as_of": "2026-12-09",
+  "rate": 16.6,
+  "model_rows": 264
+}

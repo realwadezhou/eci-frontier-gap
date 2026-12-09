@@ -1,0 +1,24 @@
+model,organization,country,accessibility,release_date,eci
+vicuna-13b-v1.1,,,Unknown,2023-04-12,76.92
+RedPajama-INCITE-7B-Base,,,Unknown,2023-05-04,58.95
+PaLM 2-L,,,Unknown,2023-05-17,113.99
+PaLM 2-M,,,Unknown,2023-05-17,98.5
+PaLM 2-S,,,Unknown,2023-05-17,94.55
+open_llama_7b,,,Unknown,2023-06-07,65.38
+chatglm2-6b,,,Unknown,2023-06-24,74.63
+internlm-7b,,,Unknown,2023-07-05,85.34
+Llama 2-34B,Meta AI,United States of America,Unreleased,2023-07-18,94.48
+internlm-20b,,,Unknown,2023-09-18,99.42
+Qwen-1_8B,,,Unknown,2023-11-30,60.86
+Nemotron-4 15B,Nvidia,United States of America,Unreleased,2024-02-26,99.63
+Yi-9B,,,Unknown,2024-03-01,102.48
+CodeQwen1.5-7B,,,Unknown,2024-04-15,75.91
+DeepSeek-Coder-V2-Lite-Base,,,Unknown,2024-06-13,99.88
+Qwen2.5-Coder-0.5B,,,Unknown,2024-09-18,69.11
+Qwen2.5-Coder-14B,,,Unknown,2024-09-18,113.89
+Qwen2.5-Coder-3B,,,Unknown,2024-09-18,97.37
+INTELLECT-1,"Prime Intellect,Hugging Face,Arcee AI",United States of America,Unknown,2024-11-29,84.1
+Qwen 3.5 Plus (hosted 397B-A17B),Alibaba,China,Unknown,2026-02-16,147.24
+Qwen 3.5 Flash (hosted 35B-A3B),Alibaba,China,Unknown,2026-02-25,143.87
+Qwen 3.6 Max (Preview),Alibaba,China,Unknown,2026-04-20,149.79
+Qwen 3.6 Flash,Alibaba,China,Unknown,2026-04-27,143.79
