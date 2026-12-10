@@ -4,6 +4,10 @@ on:
   push:
     paths:
       - '.github/workflows/reproduce.yml'
+      - 'reproduce.py'
+      - 'anthropic_figure_2.csv'
+      - 'anthropic_internal_updates.csv'
+      - 'epoch.csv'
   workflow_dispatch:
 
 permissions:
@@ -29,6 +33,12 @@ jobs:
           e = pd.read_csv("out/epoch_used.csv")
           m = pd.read_csv("out/matches.csv")
           f = pd.read_csv("out/frontiers.csv")
+          internal = pd.read_csv("out/internal.csv")
+          assert internal.model.is_unique, "Duplicate internal models"
+          assert internal.date.is_monotonic_increasing, "Internal dates out of order"
+          assert not (internal.model == "Internal model Nov 2026").any(), "Superseded November point"
+          print("Internal projections:")
+          print(internal[["model", "date", "aeci", "all"]].to_string(index=False))
           assert len(e) >= 240, "Incomplete general ECI data"
           assert len(m) >= 20, "Too few calibration matches"
           # Preserve the exact source snapshot, including uncertain metadata.
