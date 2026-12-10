@@ -133,7 +133,20 @@ def main():
     pd.DataFrame(unmatched, columns=["company", "model", "reason"]).to_csv(out / "unmatched.csv", index=False)
     if len(pairs) < 3:
         raise ValueError("Too few exact released-model matches; inspect audit CSVs.")
-    internal = a[a.series == "internal models"].copy()
+    # Preserve the original December 4 calibration and use the December 10
+    # reporting only to refine the internal trajectory. Model 7 supersedes the
+    # rounded November observation (same chart vintage); do not count it twice.
+    internal = a[(a.series == "internal models") &
+                 (a.model != "Internal model Nov 2026")].copy()
+    internal["source"] = "Dec 4 Figure 2 (month precision)"
+    updates = pd.read_csv(ROOT / "anthropic_internal_updates.csv")
+    updates["date"] = pd.to_datetime(updates.date, format="%Y-%m-%d")
+    updates["date_month"] = updates.date.dt.strftime("%Y-%m")
+    updates["company"] = "Anthropic"
+    updates["series"] = "internal models"
+    updates["source"] = "Dec 10 Figure 1 reporting (screenshot transcription)"
+    internal = pd.concat([internal, updates[updates.date <= end]], ignore_index=True)
+    internal = internal.sort_values("date").reset_index(drop=True)
     fits = []
     for name, sample in [("all", pairs), ("anthropic", pairs[pairs.company == "Anthropic"]),
                          ("recent", pairs[pairs.aeci >= 150]),
