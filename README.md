@@ -1,17 +1,33 @@
 # ECI frontier gap
 
-US–China AI capability gaps using Epoch's public ECI and Anthropic's disclosed internal AECI.
+How far ahead of China is the US in AI capability? This project compares the two frontiers using Epoch's public ECI, then adds the internal models Anthropic has disclosed on its own index (AECI), converted to the ECI scale.
 
-## Results
-
-Epoch snapshot: December 9, 2026. Internal-model update: December 10, 2026 reporting.
+![US–China gap in ECI points](results/gap.png)
 
 | Comparison | ECI gap | Equivalent months (16.6 ECI/year) |
 |---|---:|---:|
 | US public − China public | 11.95 | 8.64 |
-| US augmented − China public | 18.49 | 13.37 |
+| US including internal models − China public | 18.49 | 13.37 |
 
-Public US and Chinese frontiers: 172.87 and 160.92 ECI. The latest disclosed internal Anthropic model, **Model 7**, projects to 179.41 ECI. The 24-model regression is ECI = 18.38346 + 0.864261 × AECI (R² = 0.99245).
+Epoch snapshot: December 9, 2026. Internal-model update: December 10, 2026 reporting. The second row is a projection and rests on the [assumptions below](#method-and-assumptions).
+
+## The gap in months
+
+The same gap, divided by Epoch's reasoning-era trend of 16.6 ECI points a year. This is a unit conversion, not a forecast of when China catches up.
+
+![US–China gap in equivalent months](results/months.png)
+
+## The frontiers
+
+The best public models score 172.87 (US) and 160.92 (China). The latest disclosed internal Anthropic model, **Model 7**, projects to 179.41.
+
+![US and Chinese frontiers](results/frontiers.png)
+
+## Calibration: from AECI to ECI
+
+Internal models have no ECI score, so we estimate one from 24 released models scored on both indexes: ECI = 18.38346 + 0.864261 × AECI (R² = 0.99245).
+
+![AECI to ECI calibration](results/calibration.png)
 
 | Internal observation | Date available | AECI | Projected ECI |
 |---|---|---:|---:|
@@ -21,11 +37,9 @@ Public US and Chinese frontiers: 172.87 and 160.92 ECI. The latest disclosed int
 | Model 6 | 2026-11-06 | 183.59 | 177.05 |
 | Model 7 | 2026-11-10 | 186.32 | 179.41 |
 
+**Sensitivity:** the relationship is flatter among recent models, and Model 7 lies beyond the AECI range of the released ones. Fitting only models with AECI of at least 150 (dashed line, n = 15) puts Model 7 at 177.38, which lowers the gap including internal models from 18.49 to 16.46 points (11.90 months).
+
 Model 5 does not advance the running frontier. Model 7 supersedes the rounded November observation (186.3 AECI) in the earlier chart. Exact dates and two-decimal scores for Models 5–7 are transcribed from the supplied screenshot of reporting accompanying Figure 1; see provenance below.
-
-![Point gaps](results/gap.png)
-
-![Equivalent months](results/months.png)
 
 ## Reproduce
 
@@ -64,12 +78,16 @@ Use `python reproduce.py --epoch https://epoch.ai/data/benchmark_data.zip --as-o
 ## Method and assumptions
 
 - Fit ordinary least squares on same-lab, same-name released models; normalize punctuation and the Claude prefix. Exclude ambiguous/missing matches and Fable 5.1 (different internal checkpoint). Report Anthropic-only and recent-model fits as sensitivity checks. Claude is evaluated at best internal settings, OpenAI at public settings, so even name matches need not be like-for-like.
-- Public frontiers are running maxima by public release date and developer country; compare global open/closed weights separately. The augmented US frontier adds projected disclosed internal-only models on internal availability dates (month-end for month-only observations). No extrapolation beyond the latest observation or backdating of subsequently released models.
+- Public frontiers are running maxima by public release date and developer country; compare global open/closed weights separately. The US frontier including internal models (`us_augmented` in the output files) adds projected disclosed internal-only models on internal availability dates (month-end for month-only observations). No extrapolation beyond the latest observation or backdating of subsequently released models.
 - Equivalent months = gap × 12 / 16.6. The output also reports calendar lag since the corresponding leading frontier first reached the trailing frontier's current score minus one point. Neither measure predicts catch-up time.
 
 **Identifying assumption:** disclosed American internal models adequately represent the actual US internal frontier, and Chinese firms have no stronger internal-only models than their observed public frontier. These are assumptions, not findings. Undisclosed stronger Chinese models reduce the actual gap; undisclosed stronger US models increase it, all else equal. Anthropic reports no AECI for OpenAI's unreleased model. Cross-index extrapolation and unequal inference settings create further uncertainty.
 
 Enforcement markers are descriptive, not causal estimates. Disclosure dates may postdate actual restrictions; development lags, compute access and AI-assisted R&D are confounders.
+
+## Closed vs. open weights
+
+The gap between the best closed and best open-weight models worldwide is usually identical to the public US–China gap, because China's best model is usually also the best open-weight one. They diverged briefly in 2026 (March 31 – April 6 and May 19 – July 15), when China's best model was a closed Qwen model. See the [closed–open chart](results/closed_open.png).
 
 ## Audit
 

@@ -12,10 +12,23 @@ import numpy as np
 import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
+import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parent
 URL = "https://epoch.ai/data/benchmark_data.zip"
+US = ["us", "usa", "unitedstates", "unitedstatesofamerica"]
+CHINA = ["china", "prc", "peoplesrepublicofchina"]
+
+BLUE, ORANGE, INK, MUTED, GRID = "#2a78d6", "#eb6834", "#191919", "#666666", "#e6e6e6"
+# Date, label, label row (staggered where events are close together).
+EVENTS = [("2025-09-04", "Anthropic\nrestrictions", 0), ("2026-02-23", "Anthropic\ndisclosure", 0),
+          ("2026-07-28", "OpenAI\ndisruption", 0), ("2026-10-12", "Anthropic\ndefenses", 1),
+          ("2026-11-20", "OpenAI\ndefenses", 0)]
+# Models named on the calibration chart: text offset in points, alignment.
+CALIBRATION_LABELS = {"Claude 2": (8, -4, "left"), "3.5 Sonnet": (8, -10, "left"), "o1": (7, -11, "left"),
+                      "GPT-5": (8, -10, "left"), "Opus 4.5": (-8, 5, "right"), "GPT-5.6 Sol": (-8, 6, "right"),
+                      "Opus 5.5": (8, -11, "left"), "GPT-6 Astra": (-8, 6, "right"), "Fable 5.2": (9, -8, "left")}
 
 
 def key(s):
@@ -80,6 +93,163 @@ def load_epoch(source):
             for c in m.columns:
                 e[c] = e[c].fillna(e.model.map(m[c]))
         return e, digest
+
+
+def new_chart(title, subtitle, caption, ylabel, size=(10, 5.8), top=.76, right=.82):
+    fig, ax = plt.subplots(figsize=size)
+    fig.subplots_adjust(left=.075, right=right, top=top, bottom=.16)
+    fig.text(.02, .965, title, fontsize=14, fontweight="bold", color=INK, va="top")
+    fig.text(.02, .912, subtitle, fontsize=10, color=MUTED, va="top")
+    fig.text(.02, .02, caption, fontsize=7.5, color=MUTED, va="bottom", linespacing=1.4)
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    ax.spines["bottom"].set_color("#bbbbbb")
+    ax.tick_params(colors=MUTED, length=0, labelsize=9)
+    ax.grid(axis="y", color=GRID, linewidth=.8)
+    ax.set_axisbelow(True)
+    ax.set_ylabel(ylabel, color=MUTED, fontsize=9)
+    return fig, ax
+
+
+def date_axis(ax, start, end):
+    ax.set_xlim(pd.Timestamp(start), end)
+    locator = mdates.MonthLocator(bymonth=(1, 4, 7, 10))
+    ax.xaxis.set_major_locator(locator)
+    ax.tick_params(axis="x", pad=8)
+    ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator, show_offset=False))
+
+
+def mark_events(ax, start, end):
+    for date, label, row in EVENTS:
+        day = pd.Timestamp(date)
+        if pd.Timestamp(start) <= day <= end:
+            ax.plot([day, day], [0, 1.015 + .095 * row], transform=ax.get_xaxis_transform(),
+                    color="#999999", linestyle=":", linewidth=.9, clip_on=False, zorder=1)
+            ax.text(day, 1.02 + .095 * row, label, transform=ax.get_xaxis_transform(), ha="center",
+                    va="bottom", fontsize=7.5, color=MUTED, linespacing=1.1)
+
+
+def end_label(ax, series, color, text):
+    ax.plot(series.index[-1], series.iloc[-1], "o", color=color, markersize=7, markeredgecolor="white",
+            markeredgewidth=1.5, clip_on=False, zorder=5)
+    ax.annotate(text, (series.index[-1], series.iloc[-1]), xytext=(9, 0), textcoords="offset points",
+                va="center", fontsize=9, color=INK, annotation_clip=False, linespacing=1.3)
+
+
+def period(args, end):
+    return (f"Period shown: {pd.Timestamp(args.start):%b} {pd.Timestamp(args.start).day}, {pd.Timestamp(args.start).year} – "
+            f"{end:%b} {end.day}, {end.year}; counts include earlier releases.")
+
+
+def augmented_part(f, internal, args):
+    """Augmented series from the day before the first internal observation; identical to public until then."""
+    view = f.loc[args.start:]
+    return view.loc[internal.date.min() - pd.Timedelta(days=1):] if len(internal) else view.iloc[:0]
+
+
+def plot_gap(f, internal, counts, args, end, out, suffix):
+    view, extra = f.loc[args.start:], augmented_part(f, internal, args)
+    pub, aug = view["us_public_" + suffix], extra["us_augmented_" + suffix]
+    unit = "ECI points" if suffix == "gap" else "months"
+    subtitle = ("US frontier minus China's public frontier, in ECI points" if suffix == "gap" else
+                f"US–China gap in equivalent months of progress, at {args.rate:g} ECI points a year")
+    caption = (f"Source: Epoch AI ECI; Anthropic AECI (internal models, projected to ECI). Sample: n = {counts['us']} US and "
+               f"{counts['china']} Chinese public models, {len(internal)} Anthropic internal models.\n{period(args, end)} "
+               "Dotted lines: anti-distillation actions and disclosures; descriptive, not causal.")
+    title = f"The US leads China by {pub.iloc[-1]:.1f} {unit} on public models"
+    if len(aug):
+        title += f", {aug.iloc[-1]:.1f} with internal ones"
+    fig, ax = new_chart(title, subtitle, caption, "ECI points" if suffix == "gap" else "Equivalent months")
+    ax.step(view.index, pub, where="post", color=BLUE, linewidth=2, zorder=4)
+    end_label(ax, pub, BLUE, f"{pub.iloc[-1]:.1f}  Public models")
+    if len(aug):
+        ax.fill_between(extra.index, extra["us_public_" + suffix], aug, step="post", color=ORANGE, alpha=.13, linewidth=0)
+        ax.step(extra.index, aug, where="post", color=ORANGE, linewidth=2, zorder=3)
+        end_label(ax, aug, ORANGE, f"{aug.iloc[-1]:.1f}  Plus US internal\nmodels (projected)")
+    ax.set_ylim(bottom=0)
+    date_axis(ax, args.start, end)
+    mark_events(ax, args.start, end)
+    fig.savefig(out / (suffix + ".png"), dpi=160)
+    plt.close(fig)
+
+
+def plot_frontiers(f, internal, counts, args, end, out):
+    view, extra = f.loc[args.start:], augmented_part(f, internal, args)
+    caption = (f"Source: Epoch AI ECI; Anthropic AECI (internal models, projected to ECI). Sample: n = {counts['us']} US and "
+               f"{counts['china']} Chinese public models, {len(internal)} Anthropic internal models.\n{period(args, end)} "
+               "Each line is the best score to date.")
+    fig, ax = new_chart("US and Chinese capability frontiers", "Best ECI score to date, by developer country",
+                        caption, "ECI", top=.84)
+    for name, color, label in [("us_public", BLUE, "US public"), ("china_public", "#191919", "China public")]:
+        ax.step(view.index, view[name], where="post", color=color, linewidth=2, zorder=4)
+        end_label(ax, view[name], color, f"{view[name].iloc[-1]:.1f}  {label}")
+    if len(extra):
+        ax.fill_between(extra.index, extra.us_public, extra.us_augmented, step="post", color=ORANGE, alpha=.13, linewidth=0)
+        ax.step(extra.index, extra.us_augmented, where="post", color=ORANGE, linewidth=2, zorder=3)
+        end_label(ax, extra.us_augmented, ORANGE, f"{extra.us_augmented.iloc[-1]:.1f}  US incl. internal\n(projected)")
+    date_axis(ax, args.start, end)
+    fig.savefig(out / "frontiers.png", dpi=160)
+    plt.close(fig)
+
+
+def plot_closed_open(f, counts, args, end, out):
+    view = f.loc[args.start:]
+    caption = (f"Source: Epoch AI ECI. Sample: n = {counts['closed']} closed and {counts['open']} open-weight public models, "
+               f"all countries.\n{period(args, end)}")
+    gap = view.closed_open_gap
+    fig, ax = new_chart(f"Closed models lead open-weight ones by {gap.iloc[-1]:.1f} ECI points",
+                        "Best closed model minus best open-weight model, worldwide, public models only",
+                        caption, "ECI points", top=.84, right=.93)
+    ax.step(view.index, gap, where="post", color=BLUE, linewidth=2, zorder=4)
+    end_label(ax, gap, BLUE, f"{gap.iloc[-1]:.1f}")
+    ax.set_ylim(bottom=0)
+    date_axis(ax, args.start, end)
+    fig.savefig(out / "closed_open.png", dpi=160)
+    plt.close(fig)
+
+
+def plot_calibration(pairs, internal, fits, released, out):
+    """Released models on both indexes, the fitted line, and where internal models land on it."""
+    fit = {row[0]: row for row in fits}
+    _, n, intercept, slope, rmse, r2 = fit["all"]
+    caption = (f"Source: Epoch AI ECI; Anthropic AECI (Dec 4, 2026, Figure 2; internal models also from Dec 10 reporting). "
+               f"Sample: n = {n} released models on both indexes.\nPeriod: models released {released.min():%b %Y} – {released.max():%b %Y}. "
+               f"Internal models have no ECI score: they are placed on the all-model line, not observed.")
+    fig, ax = new_chart("Anthropic's index tracks Epoch's closely across released models",
+                        f"ECI = {intercept:.2f} + {slope:.3f} × AECI   (R² = {r2:.3f}, RMSE = {rmse:.2f} ECI points)",
+                        caption, "Epoch ECI", size=(9, 7.4), top=.86, right=.96)
+    ax.grid(axis="x", color=GRID, linewidth=.8)
+    ax.set_xlabel("Anthropic AECI", color=MUTED, fontsize=9)
+    top = max(pairs.aeci.max(), internal.aeci.max() if len(internal) else 0)
+    released_max = pairs.aeci.max()
+    x = np.array([pairs.aeci.min() - 2, top + 4.5])
+    ax.axvspan(released_max, x[1], color="#f3f3f3", zorder=0, linewidth=0)
+    ax.text(released_max + .5, .02, "Beyond released\nmodels", transform=ax.get_xaxis_transform(),
+            fontsize=8, color=MUTED, va="bottom")
+    ax.plot(x, intercept + slope * x, color=MUTED, linewidth=1.5, zorder=2, label="Fit, all models")
+    if "recent" in fit:
+        _, n_recent, b0, b1, _, _ = fit["recent"]
+        xr = np.array([150, x[1]])
+        ax.plot(xr, b0 + b1 * xr, color=MUTED, linewidth=1.5, linestyle=(0, (4, 3)), zorder=2,
+                label=f"Fit, AECI ≥ 150 only (n = {n_recent})")
+    for company, color in [("Anthropic", ORANGE), ("OpenAI", BLUE)]:
+        d = pairs[pairs.company == company]
+        ax.plot(d.aeci, d.eci, "o", color=color, markersize=8, markeredgecolor="white", markeredgewidth=1.2,
+                zorder=4, label=f"{company}, released (n = {len(d)})")
+    if len(internal):
+        ax.plot(internal.aeci, internal["all"], "D", markerfacecolor="white", markeredgecolor=ORANGE,
+                markeredgewidth=1.6, markersize=7, zorder=3, label=f"Anthropic, internal, projected (n = {len(internal)})")
+    for r in pairs.itertuples():
+        if r.aeci_model in CALIBRATION_LABELS:
+            dx, dy, ha = CALIBRATION_LABELS[r.aeci_model]
+            ax.annotate(r.epoch_model, (r.aeci, r.eci), xytext=(dx, dy), textcoords="offset points",
+                        ha=ha, fontsize=8.5, color=INK)
+    for r in internal[internal.model == "Model 7"].itertuples():
+        ax.annotate(f"Model 7 ({r.all:.1f} projected)", (r.aeci, r.all), xytext=(-9, 4),
+                    textcoords="offset points", ha="right", fontsize=8.5, color=INK)
+    ax.set_xlim(*x)
+    ax.legend(loc="upper left", frameon=False, fontsize=8.5, labelcolor=INK)
+    fig.savefig(out / "calibration.png", dpi=160)
+    plt.close(fig)
 
 
 def main():
@@ -168,8 +338,8 @@ def main():
         return frame.groupby(date)[score].max().reindex(dates).cummax().ffill()
 
     f = pd.DataFrame(index=dates)
-    f["us_public"] = frontier(e[e.public & country.isin(["us", "usa", "unitedstates", "unitedstatesofamerica"])])
-    f["china_public"] = frontier(e[e.public & country.isin(["china", "prc", "peoplesrepublicofchina"])])
+    f["us_public"] = frontier(e[e.public & country.isin(US)])
+    f["china_public"] = frontier(e[e.public & country.isin(CHINA)])
     f["us_augmented"] = pd.concat([f.us_public, frontier(internal, "date", "all")], axis=1).max(axis=1)
     f["open_global"] = frontier(e[e.public & e.open])
     f["closed_global"] = frontier(e[e.public & ~e.open])
@@ -190,25 +360,14 @@ def main():
         f[name + "_elapsed_months"] = [lag(t, s) for t, s in f[cn].items()]
     f.index.name = "date"
     f.to_csv(out / "frontiers.csv")
-    events = {"2025-09-04": "Anthropic restrictions", "2026-02-23": "Anthropic disclosure",
-              "2026-07-28": "OpenAI disruption", "2026-10-12": "Anthropic defenses", "2026-11-20": "OpenAI defenses"}
-    for suffix, ylabel in [("gap", "ECI points"), ("months", f"Equivalent months ({args.rate:g} ECI/year)")]:
-        fig, ax = plt.subplots(figsize=(10, 5))
-        view = f.loc[args.start:]
-        for name, label in [("us_public", "US public − China public"), ("us_augmented", "US augmented − China public"), ("closed_open", "Global closed − open")]:
-            ax.step(view.index, view[name + "_" + suffix], where="post", label=label)
-        for date, label in events.items():
-            day = pd.Timestamp(date)
-            if pd.Timestamp(args.start) <= day <= end:
-                ax.axvline(day, color="0.65", linestyle=":", linewidth=.8)
-                ax.text(day, .98, label, transform=ax.get_xaxis_transform(), rotation=90, va="top", fontsize=7)
-        ax.axhline(0, color="0.7", linewidth=.6)
-        ax.set_ylabel(ylabel)
-        ax.legend(loc="upper left", bbox_to_anchor=(0, -.14), ncol=2, frameon=False)
-        fig.autofmt_xdate()
-        fig.tight_layout()
-        fig.savefig(out / (suffix + ".png"), dpi=160)
-        plt.close(fig)
+    public = e[e.public]
+    counts = {"us": int(country[e.public].isin(US).sum()), "china": int(country[e.public].isin(CHINA).sum()),
+              "open": int(public.open.sum()), "closed": int((~public.open).sum())}
+    plot_gap(f, internal, counts, args, end, out, "gap")
+    plot_gap(f, internal, counts, args, end, out, "months")
+    plot_frontiers(f, internal, counts, args, end, out)
+    plot_closed_open(f, counts, args, end, out)
+    plot_calibration(pairs, internal, fits, a.date[a.model.isin(pairs.aeci_model)], out)
     print(pd.DataFrame(fits, columns=["sample", "n", "intercept", "slope", "rmse", "r2"]).to_string(index=False))
     print(internal[["model", "aeci", "all"]].to_string(index=False))
     print(f.tail(1).T.to_string())
